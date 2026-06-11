@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>To-Do List</title>
+  <style>
+
+    /* ── Reset ─────────────────────────────────────────── */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    /* ── Page ──────────────────────────────────────────── */
+    body {
+      min-height: 100vh;
+      background: #f0f2f5;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 48px 16px;
+    }
+
+    /* ── App container ─────────────────────────────────── */
+    .app {
+      width: 100%;
+      max-width: 520px;
+    }
+
+    /* ── Header ────────────────────────────────────────── */
+    .header { margin-bottom: 28px; }
+
+    .header h1 {
+      font-size: 28px;
+      font-weight: 700;
+      color: #111;
+      letter-spacing: -0.5px;
+    }
+
+    /* The "X tasks left" subtitle — updated by JS */
+    .header p {
+      font-size: 14px;
+      color: #888;
+      margin-top: 4px;
+    }
+
+    /* ── Input row ─────────────────────────────────────── */
+    .input-row {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    /* The text input where users type a new task */
+    .input-row input {
+      flex: 1;                    /* take up all remaining space */
+      padding: 12px 16px;
+      font-size: 15px;
+      border: 1.5px solid #e0e0e0;
+      border-radius: 12px;
+      background: #fff;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    /* Highlight border when input is focused */
+    .input-row input:focus { border-color: #6c63ff; }
+
+    /* "Add" button */
+    .input-row button {
+      padding: 12px 20px;
+      background: #6c63ff;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 500;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      white-space: nowrap;
+    }
+
+    .input-row button:hover  { background: #574fd6; }
+    .input-row button:active { transform: scale(0.97); }
+
+    /* ── Filter tabs ───────────────────────────────────── */
+    .filters {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    .filter-btn {
+      padding: 6px 14px;
+      font-size: 13px;
+      border: 1.5px solid #e0e0e0;
+      border-radius: 20px;
+      background: #fff;
+      color: #666;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    /* The currently active filter button */
+    .filter-btn.active {
+      background: #6c63ff;
+      color: #fff;
+      border-color: #6c63ff;
+    }
+
+    /* ── Task list ─────────────────────────────────────── */
+    .task-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    /* ── Individual task card ──────────────────────────── */
+    .task-card {
+      background: #fff;
+      border: 1.5px solid #f0f0f0;
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      /* Animate in when card is first added */
+      animation: slideIn 0.2s ease;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Completed tasks get a lighter style */
+    .task-card.done { border-color: #e8e8e8; background: #fafafa; }
+
+    /* Custom checkbox — hides the default ugly browser one */
+    .task-check {
+      width: 22px;
+      height: 22px;
+      border: 2px solid #ccc;
+      border-radius: 50%;                   /* circle shape */
+      flex-shrink: 0;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+    }
+
+    /* When checked: filled purple circle with a ✓ tick */
+    .task-check.checked {
+      background: #6c63ff;
+      border-color: #6c63ff;
+    }
+
+    .task-check.checked::after {
+      content: '✓';
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    /* Task text */
+    .task-text {
+      flex: 1;
+      font-size: 15px;
+      color: #222;
+      line-height: 1.4;
+      word-break: break-word;    /* wraps long words */
+    }
+
+    /* Strike-through style for completed tasks */
+    .task-card.done .task-text {
+      color: #aaa;
+      text-decoration: line-through;
+    }
+
+    /* Delete (×) button on each task */
+    .task-delete {
+      width: 28px;
+      height: 28px;
+      border: none;
+      background: transparent;
+      color: #ccc;
+      font-size: 18px;
+      cursor: pointer;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: color 0.15s, background 0.15s;
+      flex-shrink: 0;
+    }
+
+    .task-delete:hover { color: #e74c3c; background: #fff0f0; }
+
+    /* ── Empty state ───────────────────────────────────── */
+    .empty {
+      text-align: center;
+      padding: 48px 24px;
+      color: #bbb;
+    }
+
+    .empty-icon { font-size: 40px; margin-bottom: 12px; }
+    .empty p    { font-size: 15px; }
+
+    /* ── Footer: "Clear completed" ─────────────────────── */
+    .footer {
+      margin-top: 20px;
+      text-align: right;
+    }
+
+    .clear-btn {
+      font-size: 13px;
+      color: #aaa;
+      background: none;
+      border: none;
+      cursor: pointer;
+      transition: color 0.15s;
+    }
+
+    .clear-btn:hover { color: #e74c3c; }
+
+  </style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- Header: title + live count -->
+  <div class="header">
+    <h1>My Tasks</h1>
+    <p id="task-count">0 tasks left</p>
+  </div>
+
+  <!-- Input row: type task + Add button -->
+  <div class="input-row">
+    <input type="text" id="task-input" placeholder="Add a new task…" />
+    <button id="add-btn">Add</button>
+  </div>
+
+  <!-- Filter tabs: All / Active / Completed -->
+  <div class="filters">
+    <button class="filter-btn active" data-filter="all">All</button>
+    <button class="filter-btn" data-filter="active">Active</button>
+    <button class="filter-btn" data-filter="done">Completed</button>
+  </div>
+
+  <!-- The task list — rendered by JavaScript -->
+  <div class="task-list" id="task-list"></div>
+
+  <!-- Footer: clear completed button -->
+  <div class="footer">
+    <button class="clear-btn" id="clear-done">Clear completed</button>
+  </div>
+
+</div>
+
+<script>
+
+// ════════════════════════════════════════════════════════
+//  CONCEPT 1 — localStorage
+//
+//  localStorage is a key-value store built into the browser.
+//  Data saved here survives page refreshes and browser restarts.
+//  It only stores STRINGS — so we convert arrays/objects
+//  to JSON strings when saving, and parse them back when loading.
+//
+//  localStorage.setItem(key, value)  → save
+//  localStorage.getItem(key)         → load (returns null if missing)
+//  localStorage.removeItem(key)      → delete
+// ════════════════════════════════════════════════════════
+
+
+// ── Step 1: Load saved tasks from localStorage ──────────
+
+// JSON.parse converts a JSON string → JavaScript array
+// If nothing is saved yet, getItem returns null, so we default to []
+let tasks = JSON.parse(localStorage.getItem('tasks')) || [];
+
+// 'tasks' is an ARRAY of objects. Each object (a task) looks like:
+// { id: 1718000000000, text: "Buy groceries", done: false }
+
+
+// ── Step 2: Track current filter ────────────────────────
+
+let currentFilter = 'all';  // 'all' | 'active' | 'done'
+
+
+// ── Step 3: Select elements we'll use repeatedly ────────
+
+const taskInput  = document.getElementById('task-input');
+const addBtn     = document.getElementById('add-btn');
+const taskList   = document.getElementById('task-list');
+const taskCount  = document.getElementById('task-count');
+const clearDone  = document.getElementById('clear-done');
+
+
+// ════════════════════════════════════════════════════════
+//  CONCEPT 2 — Functions that SAVE and RENDER
+//
+//  We split logic into two key functions:
+//  saveTasks()  → writes the tasks array to localStorage
+//  render()     → reads the tasks array and draws the UI
+//
+//  Whenever data changes, we call saveTasks() then render().
+//  The UI always reflects the current state of the array.
+// ════════════════════════════════════════════════════════
+
+function saveTasks() {
+  // JSON.stringify converts a JavaScript array → JSON string
+  // so it can be stored in localStorage (which only stores strings)
+  localStorage.setItem('tasks', JSON.stringify(tasks));
+}
+
+
+// ════════════════════════════════════════════════════════
+//  CONCEPT 3 — Array methods: filter, forEach, find, findIndex
+// ════════════════════════════════════════════════════════
+
+function render() {
+  // Clear the list so we can redraw it fresh
+  taskList.innerHTML = '';
+
+  // .filter() returns a NEW array containing only items
+  // where the callback function returns true.
+  // We use it to apply the current tab (All / Active / Done).
+  const visible = tasks.filter(function(task) {
+    if (currentFilter === 'active') return task.done === false;
+    if (currentFilter === 'done')   return task.done === true;
+    return true;  // 'all' — show everything
+  });
+
+  // Show empty state if there's nothing to display
+  if (visible.length === 0) {
+    taskList.innerHTML = `
+      <div class="empty">
+        <div class="empty-icon">✅</div>
+        <p>${currentFilter === 'done' ? 'No completed tasks yet.' : 'No tasks yet — add one above!'}</p>
+      </div>`;
+  }
+
+  // .forEach() loops over each visible task and builds a card
+  visible.forEach(function(task) {
+    // Create a new <div> element in JavaScript
+    const card = document.createElement('div');
+
+    // Set its CSS class — add 'done' if the task is completed
+    card.className = 'task-card' + (task.done ? ' done' : '');
+
+    // innerHTML lets you write HTML as a template string
+    // Template literals (backticks) let you embed variables with ${}
+    card.innerHTML = `
+      <div class="task-check ${task.done ? 'checked' : ''}"
+           data-id="${task.id}"></div>
+      <span class="task-text">${task.text}</span>
+      <button class="task-delete" data-id="${task.id}">×</button>
+    `;
+
+    taskList.appendChild(card);  // Add the card to the DOM
+  });
+
+  // ── Update the "X tasks left" counter ─────────────────
+  // .filter() again: count only tasks that are NOT done
+  const remaining = tasks.filter(function(t) { return !t.done; }).length;
+  taskCount.textContent = remaining + (remaining === 1 ? ' task left' : ' tasks left');
+}
+
+
+// ════════════════════════════════════════════════════════
+//  CONCEPT 4 — CRUD operations on the array
+//
+//  CREATE → push a new object into the array
+//  READ   → render() reads the array to build the UI
+//  UPDATE → find the task by id and toggle its .done property
+//  DELETE → filter out the task with that id
+// ════════════════════════════════════════════════════════
+
+// ── CREATE: Add a new task ───────────────────────────────
+
+function addTask() {
+  // .trim() removes leading/trailing whitespace
+  const text = taskInput.value.trim();
+
+  // Don't add an empty task
+  if (!text) return;
+
+  // Build a new task object
+  const newTask = {
+    id:   Date.now(),   // unique number: milliseconds since 1970 — always unique
+    text: text,
+    done: false
+  };
+
+  // .push() adds an item to the END of an array
+  tasks.push(newTask);
+
+  saveTasks();          // save updated array to localStorage
+  render();             // redraw the UI
+
+  taskInput.value = ''; // clear the input field
+  taskInput.focus();    // put cursor back in the input
+}
+
+
+// ── UPDATE: Toggle a task's done/undone state ────────────
+
+function toggleTask(id) {
+  // .find() returns the FIRST item where the callback returns true
+  // Here: find the task whose id matches the one we clicked
+  const task = tasks.find(function(t) { return t.id === id; });
+
+  // If found, flip its done state (true → false, false → true)
+  if (task) task.done = !task.done;
+
+  saveTasks();
+  render();
+}
+
+
+// ── DELETE: Remove one task ──────────────────────────────
+
+function deleteTask(id) {
+  // .filter() returns a new array EXCLUDING the task with this id
+  // (every task where id does NOT match → keeps it)
+  tasks = tasks.filter(function(t) { return t.id !== id; });
+
+  saveTasks();
+  render();
+}
+
+
+// ── DELETE ALL COMPLETED tasks ───────────────────────────
+
+function clearCompleted() {
+  // Keep only tasks that are NOT done
+  tasks = tasks.filter(function(t) { return !t.done; });
+
+  saveTasks();
+  render();
+}
+
+
+// ════════════════════════════════════════════════════════
+//  CONCEPT 5 — EVENT DELEGATION
+//
+//  Instead of attaching a listener to EACH task card
+//  (which would break when cards are removed/added),
+//  we attach ONE listener to the parent container.
+//  When any child is clicked, the event "bubbles up"
+//  to the parent. We then check e.target to see which
+//  element was actually clicked.
+//
+//  This is called event delegation — one listener handles
+//  clicks for all current AND future child elements.
+// ════════════════════════════════════════════════════════
+
+// Listen for clicks on the whole list container
+taskList.addEventListener('click', function(e) {
+  // e.target = the exact element the user clicked
+
+  // Did they click a checkbox? (.closest finds the nearest matching ancestor)
+  const check = e.target.closest('.task-check');
+  if (check) {
+    // dataset.id is stored as a STRING — Number() converts it to a number
+    toggleTask(Number(check.dataset.id));
+    return;
+  }
+
+  // Did they click a delete button?
+  const del = e.target.closest('.task-delete');
+  if (del) {
+    deleteTask(Number(del.dataset.id));
+  }
+});
+
+
+// ── Add button click ─────────────────────────────────────
+
+addBtn.addEventListener('click', addTask);
+
+// Also add task when user presses Enter in the input
+taskInput.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') addTask();
+});
+
+// ── Clear completed button ───────────────────────────────
+
+clearDone.addEventListener('click', clearCompleted);
+
+
+// ════════════════════════════════════════════════════════
+//  CONCEPT 6 — FILTER TABS
+//
+//  querySelectorAll returns all filter buttons.
+//  When one is clicked, we update currentFilter and re-render.
+//  We also move the 'active' CSS class to the clicked button.
+// ════════════════════════════════════════════════════════
+
+const filterBtns = document.querySelectorAll('.filter-btn');
+
+filterBtns.forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    // Update the filter value from data-filter attribute
+    currentFilter = btn.dataset.filter;
+
+    // Remove 'active' from all filter buttons
+    filterBtns.forEach(function(b) { b.classList.remove('active'); });
+
+    // Add 'active' to the clicked one
+    btn.classList.add('active');
+
+    render();
+  });
+});
+
+
+// ── Initial render on page load ──────────────────────────
+// Run render() once when the page first loads so saved
+// tasks from localStorage appear immediately.
+render();
+
+</script>
+</body>
+</html>
